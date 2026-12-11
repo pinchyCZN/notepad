@@ -408,9 +408,21 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT Message, WPARAM wParam, LPARAM lPa
 			scnN.nmhdr.hwndFrom = (void *)lParam;
 			scnN.nmhdr.idFrom = (uptr_t)id;
 			_pluginsManager.notify(&scnN);
+
+			scheduleSessionSave();	// tab order changed by drag
 			return TRUE;
 		}
 		break;
+
+		case WM_TIMER:
+		{
+			if (wParam == IDT_SESSION_SAVE)
+			{
+				onSessionSaveTimer();
+				return TRUE;
+			}
+			return ::DefWindowProc(hwnd, Message, wParam, lParam);
+		}
 
 		case WM_SIZE:
 		{
@@ -1425,23 +1437,33 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT Message, WPARAM wParam, LPARAM lPa
 
 			    const NppGUI & nppgui = pNppParam->getNppGUI();
 			    Session currentSession;
-			    if (nppgui._rememberLastSession) 
+			    if (nppgui._rememberLastSession)
 			    {
 				    getCurrentOpenedFiles(currentSession);
 				    //Lock the recent file list so it isnt populated with opened files
 				    //Causing them to show on restart even though they are loaded by session
 				    _lastRecentFileList.setLock(true);	//only lock when the session is remembered
 			    }
+
+				// fileCloseAll() closes tabs one by one and may show "Save changes?"
+				// dialogs, which pump messages. Keep the auto-save timer from writing a
+				// half-closed list meanwhile; the full list is saved below.
+				::KillTimer(hwnd, IDT_SESSION_SAVE);
+				_isSessionSaveSuspended = true;
+
 			    bool allClosed = fileCloseAll();	//try closing files before doing anything else
-    			
-			    if (nppgui._rememberLastSession) 
+
+			    if (nppgui._rememberLastSession)
 			    {
 				    _lastRecentFileList.setLock(false);	//only lock when the session is remembered
 			    }
 
-			    if (!allClosed) 
+			    if (!allClosed)
 			    {
 				    //User cancelled the shutdown
+					_isSessionSaveSuspended = false;
+					// Some tabs may have closed before the cancel; save what's left
+					scheduleSessionSave();
 				    return FALSE;
 			    }
 

@@ -129,7 +129,7 @@ Notepad_plus::Notepad_plus(): _mainWindowStatus(0), _pDocTab(NULL), _pEditView(N
 	_linkTriggered(true), _isHotspotDblClicked(false), _isFolding(false), 
 	_sysMenuEntering(false),
 	_autoCompleteMain(&_mainEditView), _autoCompleteSub(&_subEditView), _smartHighlighter(&_findReplaceDlg),
-	_isFileOpening(false), _rememberThisSession(true), _pAnsiCharPanel(NULL), _pClipboardHistoryPanel(NULL)
+	_isFileOpening(false), _rememberThisSession(true), _isSessionSaveSuspended(false), _pAnsiCharPanel(NULL), _pClipboardHistoryPanel(NULL)
 {
 	ZeroMemory(&_prevSelectedRange, sizeof(_prevSelectedRange));
 
@@ -3173,6 +3173,9 @@ void Notepad_plus::docGotoAnotherEditView(FileTransferMode mode)
 
 	//Activate the other view since thats where the document went
 	switchEditViewTo(viewToGo);
+
+	// A move is already covered by doClose; a clone adds a tab to the other view
+	scheduleSessionSave();
 }
 
 bool Notepad_plus::activateBuffer(BufferID id, int whichOne)

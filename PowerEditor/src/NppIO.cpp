@@ -176,6 +176,8 @@ BufferID Notepad_plus::doOpen(const TCHAR *fileName, bool isReadOnly, int encodi
 		_pluginsManager.notify(&scnN);
 		if (_pFileSwitcherPanel)
 			_pFileSwitcherPanel->newItem((int)buf, currentView());
+
+		scheduleSessionSave();
 	}
 	else
 	{
@@ -296,6 +298,10 @@ bool Notepad_plus::doSave(BufferID id, const TCHAR * filename, bool isCopy)
 	{
 		scnN.nmhdr.code = NPPN_FILESAVED;
 		_pluginsManager.notify(&scnN);
+
+		// Covers Save As turning a temp buffer into a real file
+		if (res)
+			scheduleSessionSave();
 	}
 
 	if (!res)
@@ -376,6 +382,8 @@ void Notepad_plus::doClose(BufferID id, int whichOne)
 	{
 		scnN.nmhdr.code = NPPN_FILECLOSED;
 		_pluginsManager.notify(&scnN);
+
+		scheduleSessionSave();
 
 		// The document could be clonned.
 		// if the same buffer ID is not found then remove the entry from File Switcher Pannel
@@ -898,6 +906,7 @@ bool Notepad_plus::fileRename(BufferID id)
 	if (pfn)
 	{
 		MainFileManager->moveFile(bufferID, pfn);
+		scheduleSessionSave();	// the session must point at the new path
 	}
 	return false;
 }
@@ -1291,4 +1300,36 @@ const TCHAR * Notepad_plus::fileSaveSession(size_t nbFile, TCHAR ** fileNames)
 void Notepad_plus::saveSession(const Session & session)
 {
 	(NppParameters::getInstance())->writeSession(session);
+}
+
+void Notepad_plus::scheduleSessionSave()
+{
+	if (_isSessionSaveSuspended || !_rememberThisSession)
+		return;
+	if (!(NppParameters::getInstance())->getNppGUI()._rememberLastSession)
+		return;
+
+	HWND hwnd = _pPublicInterface ? _pPublicInterface->getHSelf() : NULL;
+	if (!hwnd)
+		return;
+
+	// Re-arming an existing timer ID replaces it, so this just pushes the save
+	// back; there is never more than one pending.
+	::SetTimer(hwnd, IDT_SESSION_SAVE, SESSION_SAVE_DELAY, NULL);
+}
+
+void Notepad_plus::onSessionSaveTimer()
+{
+	// Win32 timers repeat; this is meant to be one-shot.
+	::KillTimer(_pPublicInterface->getHSelf(), IDT_SESSION_SAVE);
+
+	if (_isSessionSaveSuspended || !_rememberThisSession)
+		return;
+	if (!(NppParameters::getInstance())->getNppGUI()._rememberLastSession)
+		return;
+
+	// Untitled (temp) buffers are skipped by getCurrentOpenedFiles
+	Session currentSession;
+	getCurrentOpenedFiles(currentSession);
+	saveSession(currentSession);
 }

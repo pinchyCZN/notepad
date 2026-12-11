@@ -28,6 +28,7 @@
 
 #include "precompiledHeaders.h"
 #include "Parameters.h"
+#include <io.h>		// _commit, for the session.xml write
 #include "FileDialog.h"
 #include "ScintillaEditView.h"
 #include "keys.h"
@@ -2466,7 +2467,23 @@ void NppParameters::writeSession(const Session & session, const TCHAR *fileName)
 			}
 		}
 	}
-	xmlSessionDoc.SaveFile();
+	// Write to a temp file, flush it to disk, then swap it in. TinyXML's
+	// SaveFile() truncates the real file first, so a crash mid-write would
+	// leave an empty/partial session.xml.
+	generic_string tmpPath(pathName);
+	tmpPath += TEXT(".tmp");
+
+	FILE *fp = generic_fopen(tmpPath.c_str(), TEXT("w"));
+	if (!fp)
+		return;
+
+	xmlSessionDoc.Print(fp, 0);
+	bool isWritten = (fflush(fp) == 0) && !ferror(fp) && (_commit(_fileno(fp)) == 0);
+	if (fclose(fp) != 0)
+		isWritten = false;
+
+	if (!isWritten || !::MoveFileEx(tmpPath.c_str(), pathName, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+		::DeleteFile(tmpPath.c_str());
 }
 
 void NppParameters::writeShortcuts()

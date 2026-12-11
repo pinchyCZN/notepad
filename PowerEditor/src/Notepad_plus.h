@@ -130,6 +130,10 @@
 #define MENU 0x01
 #define TOOLBAR 0x02
 
+// One-shot timer on the main window for the automatic session.xml save
+#define IDT_SESSION_SAVE 0x5E55
+#define SESSION_SAVE_DELAY 5000
+
 #define URL_REG_EXPR "[A-Za-z]+://[A-Za-z0-9_\\-\\+~.:?&@=/%#,;\\{\\}\\(\\)\\[\\]\\|\\*\\!\\\\]+"
 
 enum FileTransferMode {
@@ -284,8 +288,19 @@ public:
     
     void loadLastSession(){
     	Session lastSession = (NppParameters::getInstance())->getSession();
+		// Opening the saved session fires the file-open hooks; it's the list
+		// we just read, so don't schedule a save for it.
+		_isSessionSaveSuspended = true;
 	    loadSession(lastSession);
+		_isSessionSaveSuspended = false;
     };
+
+	// Auto session save: every event that changes the open file list calls
+	// scheduleSessionSave(), which (re)arms a one-shot timer. The save happens
+	// SESSION_SAVE_DELAY ms after the *last* change, so bulk opens/closes give
+	// one write. Everything runs on the UI thread, so no locking is needed.
+	void scheduleSessionSave();
+	void onSessionSaveTimer();
 
 	bool loadSession(Session & session);
 
@@ -418,6 +433,7 @@ private:
 	vector<pair<int, int> > _hideLinesMarks;
 	StyleArray _hotspotStyles;
     bool _rememberThisSession; // always true. except -nosession is indicated on the launch time
+	bool _isSessionSaveSuspended; // true while loading the last session or shutting down
 
 
 	AnsiCharPanel *_pAnsiCharPanel;

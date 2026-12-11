@@ -63,7 +63,6 @@
 #include <shlwapi.h>
 #include <uxtheme.h>
 #include <Oleacc.h>
-#include <dbghelp.h>
 #include <eh.h>
 
 #ifdef UNICODE
