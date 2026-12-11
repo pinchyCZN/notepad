@@ -1079,10 +1079,6 @@ bool NppParameters::load()
 			getSessionFromXmlTree();
 
 		delete _pXmlSessionDoc;
-		for (size_t i = 0, len = _pXmlExternalLexerDoc.size() ; i < len ; i++)
-			if (_pXmlExternalLexerDoc[i])
-				delete _pXmlExternalLexerDoc[i];
-
 		_pXmlSessionDoc = NULL;
 	}
 
@@ -2398,8 +2394,10 @@ void NppParameters::writeSession(const Session & session, const TCHAR *fileName)
 {
 	const TCHAR *pathName = fileName?fileName:_sessionPath.c_str();
 
-	_pXmlSessionDoc = new TiXmlDocument(pathName);
-	TiXmlNode *root = _pXmlSessionDoc->InsertEndChild(TiXmlElement(TEXT("NotepadPlus")));
+	// Build the document locally: nothing reads _pXmlSessionDoc after load(),
+	// and allocating it here leaked one document per call.
+	TiXmlDocument xmlSessionDoc(pathName);
+	TiXmlNode *root = xmlSessionDoc.InsertEndChild(TiXmlElement(TEXT("NotepadPlus")));
 
 	if (root)
 	{
@@ -2468,8 +2466,7 @@ void NppParameters::writeSession(const Session & session, const TCHAR *fileName)
 			}
 		}
 	}
-	_pXmlSessionDoc->SaveFile();
-
+	xmlSessionDoc.SaveFile();
 }
 
 void NppParameters::writeShortcuts()

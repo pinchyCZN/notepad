@@ -36,6 +36,7 @@ FunctionParsersManager::~FunctionParsersManager()
 	{
 		delete _parsers[i];
 	}
+	delete _pXmlFuncListDoc;
 }
 
 bool FunctionParsersManager::init(generic_string xmlPath, ScintillaEditView ** ppEditView)
@@ -45,6 +46,7 @@ bool FunctionParsersManager::init(generic_string xmlPath, ScintillaEditView ** p
 
 	if (PathFileExists(xmlPath.c_str()))
 	{
+        delete _pXmlFuncListDoc;
         _pXmlFuncListDoc = new TiXmlDocument(xmlPath);
         loadOkay = _pXmlFuncListDoc->LoadFile();
         if (loadOkay)

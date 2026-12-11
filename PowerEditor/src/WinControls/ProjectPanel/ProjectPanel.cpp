@@ -327,12 +327,13 @@ void ProjectPanel::destroyMenus()
 
 bool ProjectPanel::openWorkSpace(const TCHAR *projectFileName)
 {
-	TiXmlDocument *pXmlDocProject = new TiXmlDocument(projectFileName);
-	bool loadOkay = pXmlDocProject->LoadFile();
+	// Stack object so every early return below frees the document
+	TiXmlDocument xmlDocProject(projectFileName);
+	bool loadOkay = xmlDocProject.LoadFile();
 	if (!loadOkay)
 		return false;
 
-	TiXmlNode *root = pXmlDocProject->FirstChild(TEXT("NotepadPlus"));
+	TiXmlNode *root = xmlDocProject.FirstChild(TEXT("NotepadPlus"));
 	if (!root) 
 		return false;
 
@@ -359,7 +360,6 @@ bool ProjectPanel::openWorkSpace(const TCHAR *projectFileName)
 	setWorkSpaceDirty(false);
 	_treeView.expand(rootItem);
 
-	delete pXmlDocProject;
 	return loadOkay;
 }
 
